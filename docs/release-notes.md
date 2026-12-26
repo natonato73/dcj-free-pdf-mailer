@@ -418,3 +418,7 @@ v1.3.0では、管理画面説明文の整理、購読者の手動追加、購�
 確認者：
 メモ：
 ```
+
+
+## 2026-12-26 production-confirmed 1.8.3-rc1 route
+See verified-download-tracking-workflow.md. The earlier local mobile-submit-feedback 1.8.3 candidate is not the tested December reCAPTCHA package.

@@ -3,7 +3,7 @@
  * Plugin Name: DCJ Free PDF Mailer
  * Plugin URI: https://dreamcoloringjourney.com/
  * Description: Dream Coloring Journey の無料PDF配布フォーム用プラグインです。ショートコードIDごとに無料PDFメールを送信します。
- * Version: 1.8.2
+ * Version: 1.8.3-rc1
  * Author: 名富企画
  * Author URI: https://dreamcoloringjourney.com/
  * License: GPL2
@@ -98,6 +98,18 @@ class DCJ_Free_PDF_Mailer {
 		// 管理画面のメディアライブラリ選択
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_media' ) );
 		add_action( 'admin_footer', array( $this, 'output_admin_media_script' ) );
+	}
+
+	/**
+	 * Register shared public reCAPTCHA assets once per page.
+	 */
+	public function register_public_recaptcha_assets( $site_key = '' ) {
+		$base_url = plugin_dir_url( __FILE__ );
+		$google_url = 'https://www.google.com/recaptcha/api.js?render=' . rawurlencode( $site_key );
+		if ( ! wp_script_is( 'dcj-fpm-google-recaptcha', 'registered' ) ) {
+			wp_register_script( 'dcj-fpm-google-recaptcha', $google_url, array(), null, true );
+		}
+		wp_register_script( 'dcj-fpm-recaptcha-submit', $base_url . 'assets/js/dcj-fpm-recaptcha.js', array( 'dcj-fpm-google-recaptcha' ), '1.8.3-rc1', true );
 	}
 
 	/**
@@ -1646,31 +1658,18 @@ class DCJ_Free_PDF_Mailer {
 		$html .= '</form>';
 
 		if ( $recaptcha_enabled ) {
-			$html .= '<script src="' . esc_url( 'https://www.google.com/recaptcha/api.js?render=' . rawurlencode( $mail_settings['recaptcha_site_key'] ) ) . '"></script>';
-			$html .= '<script>';
-			$html .= '(function(){';
-			$html .= 'var form=document.getElementById(' . wp_json_encode( $form_id ) . ');';
-			$html .= 'var tokenInput=document.getElementById(' . wp_json_encode( $recaptcha_input_id ) . ');';
-			$html .= 'if(!form||!tokenInput){return;}';
-			$html .= 'form.addEventListener("submit",function(event){';
-			$html .= 'if(form.getAttribute("data-dcj-recaptcha-submitting")==="1"){event.preventDefault();return;}';
-			$html .= 'event.preventDefault();';
-			$html .= 'form.setAttribute("data-dcj-recaptcha-submitting","1");';
-			$html .= 'var submitButton=form.querySelector("button[type=submit]");';
-			$html .= 'if(submitButton){submitButton.disabled=true;}';
-			$html .= 'if(typeof grecaptcha==="undefined"){form.submit();return;}';
-			$html .= 'grecaptcha.ready(function(){';
-			$html .= 'grecaptcha.execute(' . wp_json_encode( $mail_settings['recaptcha_site_key'] ) . ',{action:"dcj_free_pdf_submit"}).then(function(token){';
-			$html .= 'tokenInput.value=token;';
-			$html .= 'form.submit();';
-			$html .= '}).catch(function(){';
-			$html .= 'form.removeAttribute("data-dcj-recaptcha-submitting");';
-			$html .= 'if(submitButton){submitButton.disabled=false;}';
-			$html .= '});';
-			$html .= '});';
-			$html .= '});';
-			$html .= '})();';
-			$html .= '</script>';
+			$this->register_public_recaptcha_assets( $mail_settings['recaptcha_site_key'] );
+			wp_enqueue_script( 'dcj-fpm-google-recaptcha' );
+			wp_enqueue_script( 'dcj-fpm-recaptcha-submit' );
+			$retry_message = 'ja' === $lang
+				? '確認を完了できませんでした。ページを再読み込みして、もう一度お試しください。'
+				: 'We could not complete verification. Please reload the page and try again.';
+			$html = str_replace(
+				'<form method="post"',
+				'<form data-dcj-recaptcha="1" data-dcj-recaptcha-sitekey="' . esc_attr( $mail_settings['recaptcha_site_key'] ) . '" data-dcj-recaptcha-action="dcj_free_pdf_submit" data-dcj-recaptcha-message="' . esc_attr( $retry_message ) . '" method="post"',
+				$html
+			);
+			$html = str_replace( '</form>', '<p class="dcj-fpm-recaptcha-status" role="status" aria-live="polite"></p></form>', $html );
 		}
 
 		$html .= '</div>';
