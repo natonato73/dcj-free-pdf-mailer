@@ -135,3 +135,12 @@ This plugin is still project-specific and should be reviewed before reuse on unr
 ## Planned License
 
 License is planned as GPL-compatible for WordPress distribution. Final license text should be confirmed before public release.
+
+
+## 2026-12-22 Download Monitor 運用記録
+
+ボス共有の本番試験では、英語 dcj-026-en / DLM 2487（版 #2489）でフォームからメール1通を受信し、計測リンクのPDFが元ファイルとSHA-256一致。累計は2件から3件、最終完了は12/22 00:12:20 JST。配布URLは計測URLのまま維持したとの報告。
+
+先行分を含め本番確認済み7件、残85件。新旧ブリッジとローダーは停止し、既存MailerとDownload Monitorは稼働しているとの報告。証跡は dcj-026-en-2487-production-run-20261222/run-summary.md。
+
+次回はID・言語・有効な版・PDF同一性を読み取りで確認し、未設定と重複を分ける。成功済み7件は再変更しない。一括変更は未実施。個別試験の承認範囲、復元結果、計測を維持するかどうかを記録する。メール送信・匿名GETは承認された試験回数に限定し、累計と最終日時を前後で確認する。ログにメールアドレスや認証情報を残さない。
