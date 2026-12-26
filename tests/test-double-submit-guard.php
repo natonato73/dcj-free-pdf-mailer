@@ -72,22 +72,15 @@ dcj_assert(
 );
 $release->invoke( $plugin, $key );
 
-$source = file_get_contents( dirname( __DIR__ ) . '/dcj-free-pdf-mailer.php' );
-$guard = 'if(form.getAttribute("data-dcj-recaptcha-submitting")==="1"){event.preventDefault();return;}';
-$client_lock = 'form.setAttribute("data-dcj-recaptcha-submitting","1");';
-$disable_button = 'if(submitButton){submitButton.disabled=true;}';
-$recaptcha_execute = 'grecaptcha.execute(';
-
-$guard_pos = strpos( $source, $guard );
-$lock_pos = strpos( $source, $client_lock );
-$disable_pos = strpos( $source, $disable_button );
-$execute_pos = strpos( $source, $recaptcha_execute );
-
-dcj_assert( false !== $guard_pos, 'repeat submit event is prevented on the client' );
-dcj_assert( false !== $lock_pos, 'client-side submitting lock exists' );
-dcj_assert( false !== $disable_pos, 'submit button is disabled during reCAPTCHA processing' );
-dcj_assert( false !== $execute_pos, 'reCAPTCHA execution exists' );
-dcj_assert( $lock_pos < $execute_pos, 'client-side lock is set before reCAPTCHA execution' );
-dcj_assert( $disable_pos < $execute_pos, 'submit button is disabled before reCAPTCHA execution' );
+// 1.8.3-rc1 uses the shared script instead of the older per-form inline handler.
+$source = file_get_contents( dirname( __DIR__ ) . '/assets/js/dcj-fpm-recaptcha.js' );
+$guard_pos = strpos( $source, "if (form.getAttribute('data-dcj-recaptcha-submitting') === '1')" );
+$lock_pos = strpos( $source, "form.setAttribute('data-dcj-recaptcha-submitting', '1');" );
+$disable_pos = strpos( $source, 'if (button) button.disabled = true;' );
+$execute_pos = strpos( $source, 'window.grecaptcha.execute(siteKey' );
+dcj_assert( false !== $guard_pos, 'repeat submit event has a shared client guard' );
+dcj_assert( false !== $lock_pos && false !== $disable_pos && false !== $execute_pos, 'lock, disabled button and execution exist' );
+dcj_assert( $lock_pos < $execute_pos && $disable_pos < $execute_pos, 'client lock and button disable precede reCAPTCHA' );
+// Actual multi-form submissions and blocked retries are tested separately by recaptcha-client-tests.cjs.
 
 echo "ALL TESTS PASSED\n";

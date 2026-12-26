@@ -43,6 +43,7 @@ class DCJ_FPM_Recaptcha {
 		$token = ! empty( $_POST['dcj_recaptcha_token'] ) ? sanitize_text_field( wp_unslash( $_POST['dcj_recaptcha_token'] ) ) : '';
 
 		if ( empty( $token ) ) {
+			self::log_rejection( 'missing_token' );
 			return false;
 		}
 
@@ -64,12 +65,14 @@ class DCJ_FPM_Recaptcha {
 		);
 
 		if ( is_wp_error( $response ) ) {
+			self::log_rejection( 'request_error' );
 			return false;
 		}
 
 		$result = json_decode( wp_remote_retrieve_body( $response ), true );
 
-		if ( ! is_array( $result ) ) {
+		if ( ! is_array( $result ) || ! array_key_exists( 'success', $result ) ) {
+			self::log_rejection( 'invalid_response' );
 			return false;
 		}
 
@@ -78,6 +81,33 @@ class DCJ_FPM_Recaptcha {
 		$action    = ! empty( $result['action'] ) ? sanitize_key( $result['action'] ) : '';
 		$threshold = (float) $mail_settings['recaptcha_threshold'];
 
-		return $success && $score >= $threshold && 'dcj_free_pdf_submit' === $action;
+		if ( ! $success ) {
+			self::log_rejection( 'remote_rejected' );
+			return false;
+		}
+		if ( $score < $threshold ) {
+			self::log_rejection( 'low_score' );
+			return false;
+		}
+		if ( 'dcj_free_pdf_submit' !== $action ) {
+			self::log_rejection( 'action_mismatch' );
+			return false;
+		}
+
+		return true;
 	}
+
+	/**
+	 * Log only a fixed rejection category. Never include submitted or remote data.
+	 *
+	 * @param string $category Fixed category constant.
+	 * @return void
+	 */
+	private static function log_rejection( $category ) {
+		$allowed = array( 'missing_token', 'request_error', 'invalid_response', 'remote_rejected', 'low_score', 'action_mismatch' );
+		if ( in_array( $category, $allowed, true ) ) {
+			error_log( '[DCJ_FPM_RECAPTCHA] ' . $category );
+		}
+	}
+
 }
